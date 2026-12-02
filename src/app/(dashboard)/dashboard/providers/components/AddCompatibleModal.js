@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import PropTypes from "prop-types";
 import { Badge, Button, Input, Modal, Select } from "@/shared/components";
+import PassBuiltinToolsField from "./PassBuiltinToolsField";
 
 const VARIANT_CONFIG = {
   openai: {
@@ -15,6 +16,7 @@ const VARIANT_CONFIG = {
     modelIdPlaceholder: "e.g. gpt-4, claude-3-opus",
     errorLabel: "OpenAI Compatible",
     hasApiType: true,
+    hasBuiltinTools: false,
   },
   anthropic: {
     title: "Add Anthropic Compatible",
@@ -26,6 +28,7 @@ const VARIANT_CONFIG = {
     modelIdPlaceholder: "e.g. claude-3-opus",
     errorLabel: "Anthropic Compatible",
     hasApiType: false,
+    hasBuiltinTools: true,
   },
 };
 
@@ -40,6 +43,7 @@ function AddCompatibleModal({ variant, isOpen, onClose, onCreated }) {
     name: "",
     prefix: "",
     ...(config.hasApiType ? { apiType: "chat" } : {}),
+    ...(config.hasBuiltinTools ? { passBuiltinTools: false } : {}),
     baseUrl: config.defaultBaseUrl,
   });
 
@@ -72,6 +76,7 @@ function AddCompatibleModal({ variant, isOpen, onClose, onCreated }) {
           name: formData.name,
           prefix: formData.prefix,
           ...(config.hasApiType ? { apiType: formData.apiType } : {}),
+          ...(config.hasBuiltinTools ? { passBuiltinTools: formData.passBuiltinTools } : {}),
           baseUrl: formData.baseUrl,
           type: config.type,
         }),
@@ -165,6 +170,12 @@ function AddCompatibleModal({ variant, isOpen, onClose, onCreated }) {
           placeholder={config.defaultBaseUrl}
           hint={config.baseUrlHint}
         />
+        {config.hasBuiltinTools && (
+          <PassBuiltinToolsField
+            checked={formData.passBuiltinTools}
+            onChange={(passBuiltinTools) => setFormData({ ...formData, passBuiltinTools })}
+          />
+        )}
         <Input
           label="API Key (for Check)"
           type="password"
