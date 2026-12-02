@@ -492,7 +492,10 @@ export function hoistToolResultImages(body) {
   return touched ? { ...body, messages } : body;
 }
 
-export function prepareClaudeRequest(body, provider = null, apiKey = null, connectionId = null, rawHeaders = null, sessionId = null) {
+// passBuiltinTools: per-node opt-in (providerSpecificData.passBuiltinTools) for
+// anthropic-compatible-* nodes whose upstream runs Anthropic built-in tools
+// (Claude itself, or another 9router forwarding to Claude).
+export function prepareClaudeRequest(body, provider = null, apiKey = null, connectionId = null, rawHeaders = null, sessionId = null, passBuiltinTools = false) {
   // quirk: MiniMax's Claude-compatible endpoint rejects Anthropic's output_config (400 invalid params)
   if (PROVIDERS[provider]?.quirks?.dropOutputConfig) {
     delete body.output_config;
@@ -675,6 +678,9 @@ export function prepareClaudeRequest(body, provider = null, apiKey = null, conne
   if (body.tools && Array.isArray(body.tools)) {
     // Strip built-in tools (e.g. web_search_20250305) and normalize to Anthropic-native shape
     // (drop `type` field, fold `function.{name,description,parameters}`) for non-Anthropic providers
+    // A node flagged passBuiltinTools fronts Claude: its built-ins go through as sent.
+    const keepBuiltinTools = passBuiltinTools === true && !!provider?.startsWith?.("anthropic-compatible-");
+    const isBuiltinTool = tool => !!tool?.type && tool.type !== "function";
     if (provider !== "claude") {
       // Provider-specific whitelist of Anthropic tool `type` values that the
       // upstream actually accepts. When the provider declares it
@@ -687,7 +693,8 @@ export function prepareClaudeRequest(body, provider = null, apiKey = null, conne
       body.tools = body.tools
         .filter(tool => {
           const t = tool?.type;
-          if (!t || t === "function") return true;
+          if (!isBuiltinTool(tool)) return true;
+          if (keepBuiltinTools) return true;
           if (hasWhitelist) return supportedTypes.includes(t);
           return false;
         })
@@ -705,7 +712,7 @@ export function prepareClaudeRequest(body, provider = null, apiKey = null, conne
           // route built-ins like web_search_* correctly. Without a
           // whitelist, preserve prior behaviour and strip `type` so the
           // tool is normalized to plain Anthropic shape.
-          if (hasWhitelist) return tool;
+          if (hasWhitelist || (keepBuiltinTools && isBuiltinTool(tool))) return tool;
           const { type, ...rest } = tool;
           return rest;
         });
