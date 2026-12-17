@@ -100,6 +100,13 @@ RUN apk add --no-cache su-exec ffmpeg && \
   printf '#!/bin/sh\nchown -R node:node /app/data /app/data-home 2>/dev/null\nexec su-exec node "$@"\n' > /entrypoint.sh && \
   chmod +x /entrypoint.sh
 
+# Targeted patches for fixed CVEs the base image still ships; npm stays because
+# lazyRuntime and the PXPIPE installer spawn it at runtime.
+ARG NPM_REGISTRY=https://registry.npmjs.org/
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libcrypto3 libssl3 && \
+  npm install -g npm@12.2.3 --registry="${NPM_REGISTRY}" && \
+  npm cache clean --force
+
 EXPOSE 20128
 
 ENTRYPOINT ["/entrypoint.sh"]
